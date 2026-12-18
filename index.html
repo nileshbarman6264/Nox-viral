@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOX VIRAL</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#031b18;--panel:#0b302b;--line:#17665a;--mint:#20d6ad;--text:#effffb;--muted:#9ab9b2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#10473e,var(--bg) 58%);color:var(--text);font:16px system-ui,Arial}
+header{padding:24px 18px 18px}.hero{border:1px solid #24796b;border-radius:28px;padding:30px 18px;text-align:center;background:linear-gradient(135deg,#104f48,#092d29);box-shadow:0 12px 35px #0005}
+h1{font-size:35px;letter-spacing:2px;color:var(--mint);margin:8px 0}.online{display:inline-block;color:var(--mint);background:#0b6758;border-radius:30px;padding:9px 18px;font-weight:700}
+main{padding:0 16px 100px}.search{width:100%;margin:22px 0 16px;padding:17px 18px;border-radius:18px;border:1px solid #28574f;background:#0b2925;color:white;font-size:16px;outline:none}
+.tabs{display:flex;gap:10px;margin:0 0 20px}.tab{border:1px solid #28685c;color:#bce8dd;background:#0b302b;padding:11px 20px;border-radius:15px;font-weight:700}.tab.active{background:var(--mint);color:#00352c}
+.notice{border:1px solid var(--mint);border-radius:20px;padding:18px;text-align:center;margin:14px 0 22px;background:#101e2d}.notice button{width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(90deg,#20d6ad,#12bda5);font-size:17px;font-weight:800;color:#00382f}
+.grid{display:grid;gap:16px}.card{background:#0a2925;border:1px solid #1b5b50;border-radius:20px;overflow:hidden}.thumb{height:190px;background:linear-gradient(135deg,#174c43,#102c39);display:flex;align-items:center;justify-content:center;color:#9edbd0;font-size:44px}.cardbody{padding:14px}.card h3{margin:0 0 8px;font-size:18px}.card p{color:var(--muted);margin:0 0 12px}.actions{display:flex;gap:10px}.actions button{flex:1;padding:10px;border:1px solid #28685c;background:#103a33;color:white;border-radius:12px;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;background:#171627ee;border:1px solid #51465d;border-radius:28px 28px 0 0;display:flex;justify-content:space-around;padding:13px 8px calc(13px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}nav button{background:none;border:0;color:#a9a4bd;font-size:13px}nav button.active{color:#a78bfa}nav b{display:block;font-size:22px;margin-bottom:3px}
+#admin{display:none;padding:16px;background:#0a2925;border:1px solid #28685c;border-radius:18px;margin:18px 0}input,textarea{max-width:100%}.field{width:100%;padding:12px;margin:7px 0 12px;border-radius:10px;border:1px solid #28685c;background:#061e1a;color:white}
+.small{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<header><section class="hero"><h1>NOX VIRAL</h1><div class="online">● VIRAL ZONE</div><p style="color:#b8ded6;margin-bottom:0">Trending videos • Photos • Stories</p></section></header>
+<main>
+<input id="search" class="search" placeholder="Search viral content..." oninput="render()">
+<div class="tabs"><button class="tab active" onclick="setTab('all',this)">All</button><button class="tab" onclick="setTab('videos',this)">Videos</button><button class="tab" onclick="setTab('photos',this)">Photos</button></div>
+<section class="notice"><h3>Welcome to NOX VIRAL</h3><p style="color:#b8ded6">Fresh content, managed by the admin.</p><button onclick="document.getElementById('feed').scrollIntoView({behavior:'smooth'})">▦ &nbsp; View All</button></section>
+<section id="feed" class="grid"></section>
+<section id="admin"><h3>Admin: Add a post</h3><label>Admin PIN</label><input class="field" id="pin" type="password" placeholder="Enter PIN"><label>Post title</label><input class="field" id="posttitle" placeholder="Title"><label>Video or image URL</label><input class="field" id="posturl" placeholder="https://..."><label>Type</label><select class="field" id="posttype"><option value="videos">Video</option><option value="photos">Photo</option></select><button class="tab active" onclick="addPost()">Publish post</button><p class="small">Demo admin PIN: 2468. Change it before publishing. Posts are stored only in this browser in this starter version.</p></section>
+<p class="small">NOX VIRAL • Share only lawful content you have permission to publish.</p>
+</main>
+<nav><button class="active" onclick="showPage('home',this)"><b>⌂</b>Home</button><button onclick="showPage('liked',this)"><b>♥</b>Liked</button><button onclick="showPage('guide',this)"><b>▶</b>Guide</button><button onclick="showPage('admin',this)"><b>⚙</b>Admin</button></nav>
+<script>
+const tg=window.Telegram?.WebApp; if(tg){tg.ready();tg.expand();}
+let posts=JSON.parse(localStorage.getItem('nox_posts')||'[]');
+let liked=JSON.parse(localStorage.getItem('nox_liked')||'[]');
+let tab='all',page='home';
+function setTab(t,el){tab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));el.classList.add('active');render()}
+function render(){
+ let q=document.getElementById('search').value.toLowerCase();
+ let list=posts.filter(p=>(tab==='all'||p.type===tab)&&(page!=='liked'||liked.includes(p.id))&&(p.title.toLowerCase().includes(q)));
+ document.getElementById('feed').innerHTML=list.length?list.map(p=>`<article class="card"><div class="thumb">${p.type==='videos'?'▶':'▧'}</div><div class="cardbody"><h3>${esc(p.title)}</h3><p>${p.type==='videos'?'Video':'Photo'} post</p><div class="actions"><button onclick="likePost('${p.id}')">${liked.includes(p.id)?'♥ Liked':'♡ Like'}</button><button onclick="openPost('${p.id}')">Open</button></div></div></article>`).join(''):'<p style="color:#9ab9b2;text-align:center">No posts yet. Admin can add the first post.</p>';
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function likePost(id){liked=liked.includes(id)?liked.filter(x=>x!==id):[...liked,id];localStorage.setItem('nox_liked',JSON.stringify(liked));render()}
+function openPost(id){let p=posts.find(x=>x.id===id);if(!p)return;alert('Post link: '+p.url+'\\n\\nAd sequence will be connected after your ad-network account and approved SDK are configured.');}
+function showPage(p,el){page=p;document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));el.classList.add('active');document.getElementById('admin').style.display=p==='admin'?'block':'none';if(p==='guide')alert('Browse posts, use Search, and Like posts. Admin can publish content.');render()}
+function addPost(){if(document.getElementById('pin').value!=='2468'){alert('Incorrect PIN');return}let title=document.getElementById('posttitle').value.trim(),url=document.getElementById('posturl').value.trim(),type=document.getElementById('posttype').value;if(!title||!/^https?:\\/\\//i.test(url)){alert('Enter a title and valid https:// or http:// URL');return}posts.unshift({id:Date.now().toString(),title,url,type});localStorage.setItem('nox_posts',JSON.stringify(posts));document.getElementById('posttitle').value='';document.getElementById('posturl').value='';page='home';render();alert('Post added on this device.')}
+render();
+</script>
+</body></html>
