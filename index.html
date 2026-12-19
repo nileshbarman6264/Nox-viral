@@ -5,8 +5,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NOX VIRAL</title>
+
+<!-- Monetag SDK -->
+<script src='//libtl.com/sdk.js' data-zone='12523313' data-sdk='show_12523313'></script>
+
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 :root{--bg:#031b18;--panel:#0b302b;--mint:#20d6ad;--text:#effffb;--muted:#9ab9b2}
 *{box-sizing:border-box}
@@ -41,6 +46,7 @@ nav b{display:block;font-size:22px;margin-bottom:3px}
 .status{color:#20d6ad;font-size:13px;overflow-wrap:anywhere}
 </style>
 </head>
+
 <body>
 <header>
 <section class="hero">
@@ -52,6 +58,7 @@ nav b{display:block;font-size:22px;margin-bottom:3px}
 
 <main>
 <input id="search" class="search" placeholder="Search viral content...">
+
 <div class="tabs">
 <button class="tab active" data-tab="all">All</button>
 <button class="tab" data-tab="videos">Videos</button>
@@ -68,6 +75,7 @@ nav b{display:block;font-size:22px;margin-bottom:3px}
 
 <section id="admin">
 <h3>Admin Panel 🔐</h3>
+
 <div id="loginBox">
 <p>Admin Login</p>
 <input class="field" id="email" type="email" placeholder="Admin email">
@@ -89,6 +97,7 @@ nav b{display:block;font-size:22px;margin-bottom:3px}
 <button class="primary" id="uploadBtn">Upload & Publish</button>
 <button class="tab" id="logoutBtn" style="margin-top:12px;width:100%">Logout</button>
 </div>
+
 <p class="small" id="message"></p>
 </section>
 
@@ -109,29 +118,43 @@ const ADMIN_UID = "f6996cb7-4356-41b1-adab-d175fc7e2f15";
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const tg = window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();}
+
+if(tg){
+ tg.ready();
+ tg.expand();
+}
 
 let posts=[];
 let liked=JSON.parse(localStorage.getItem("nox_liked")||"[]");
 let tab="all",page="home";
 
 const $=id=>document.getElementById(id);
-function message(t){$("message").textContent=t;}
+
+function message(t){
+ $("message").textContent=t;
+}
 
 async function loadPosts(){
  const {data,error}=await db.from("posts").select("*").order("created_at",{ascending:false});
- if(error){message("Could not load posts: "+error.message);return;}
+
+ if(error){
+  message("Could not load posts: "+error.message);
+  return;
+ }
+
  posts=data||[];
  render();
 }
 
 function render(){
  const q=$("search").value.toLowerCase();
+
  const list=posts.filter(p=>
- (tab==="all"||p.media_type===tab)&&
- (page!=="liked"||liked.includes(String(p.id)))&&
- (p.title||"").toLowerCase().includes(q)
+  (tab==="all"||p.media_type===tab)&&
+  (page!=="liked"||liked.includes(String(p.id)))&&
+  (p.title||"").toLowerCase().includes(q)
  );
+
  const feed=$("feed");
  feed.replaceChildren();
 
@@ -146,16 +169,27 @@ function render(){
  list.forEach(p=>{
   const card=document.createElement("article");
   card.className="card";
-  const media=p.media_type==="videos"?document.createElement("video"):document.createElement("img");
+
+  const media=p.media_type==="videos"
+   ?document.createElement("video")
+   :document.createElement("img");
+
   media.className="media";
   media.src=p.media_url;
-  if(p.media_type==="videos"){media.controls=true;media.playsInline=true;}
-  else {media.alt=p.title||"NOX VIRAL photo";}
+
+  if(p.media_type==="videos"){
+   media.controls=true;
+   media.playsInline=true;
+  }else{
+   media.alt=p.title||"NOX VIRAL photo";
+  }
 
   const body=document.createElement("div");
   body.className="cardbody";
+
   const title=document.createElement("h3");
   title.textContent=p.title||"Untitled";
+
   const desc=document.createElement("p");
   desc.textContent=p.media_type==="videos"?"Video":"Photo";
 
@@ -168,11 +202,13 @@ function render(){
 
   const share=document.createElement("button");
   share.textContent="↗ Share";
+
   share.onclick=()=>{
    const shareUrl="https://t.me/share/url?url="+
    encodeURIComponent(p.media_url)+
    "&text="+encodeURIComponent("🔥 "+(p.title||"NOX VIRAL"));
-   if(tg && tg.openTelegramLink){
+
+   if(tg&&tg.openTelegramLink){
     tg.openTelegramLink(shareUrl);
    }else{
     window.open(shareUrl,"_blank");
@@ -188,35 +224,58 @@ function render(){
 
 function likePost(id){
  id=String(id);
- liked=liked.includes(id)?liked.filter(x=>x!==id):[...liked,id];
+ liked=liked.includes(id)
+  ?liked.filter(x=>x!==id)
+  :[...liked,id];
+
  localStorage.setItem("nox_liked",JSON.stringify(liked));
  render();
 }
 
 function setTab(t){
  tab=t;
- document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+
+ document.querySelectorAll("[data-tab]").forEach(b=>
+  b.classList.toggle("active",b.dataset.tab===t)
+ );
+
  render();
 }
 
 function showPage(p){
  page=p;
- document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));
+
+ document.querySelectorAll("nav button").forEach(b=>
+  b.classList.toggle("active",b.dataset.page===p)
+ );
+
  $("admin").style.display=p==="admin"?"block":"none";
- if(p==="guide")alert("Browse videos and photos, search content, and like your favourites.");
+
+ if(p==="guide"){
+  alert("Browse videos and photos, search content, and like your favourites.");
+ }
+
  render();
 }
 
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+document.querySelectorAll("[data-tab]").forEach(b=>
+ b.onclick=()=>setTab(b.dataset.tab)
+);
+
+document.querySelectorAll("nav button").forEach(b=>
+ b.onclick=()=>showPage(b.dataset.page)
+);
+
 $("search").oninput=render;
 
 async function checkAdmin(){
  const {data:{session}}=await db.auth.getSession();
  const user=session?.user;
  const isAdmin=user&&user.id===ADMIN_UID;
+
  $("loginBox").style.display=isAdmin?"none":"block";
  $("uploadBox").style.display=isAdmin?"block":"none";
+
  if(user&&!isAdmin){
   await db.auth.signOut();
   message("This account is not authorised as admin.");
@@ -226,15 +285,27 @@ async function checkAdmin(){
 $("loginBtn").onclick=async()=>{
  const email=$("email").value.trim();
  const password=$("password").value;
- if(!email||!password){message("Enter your email and password.");return;}
+
+ if(!email||!password){
+  message("Enter your email and password.");
+  return;
+ }
+
  message("Logging in...");
+
  const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){message(error.message);return;}
+
+ if(error){
+  message(error.message);
+  return;
+ }
+
  if(data.user.id!==ADMIN_UID){
   await db.auth.signOut();
   message("This account is not authorised as admin.");
   return;
  }
+
  message("Admin login successful.");
  await checkAdmin();
 };
@@ -249,19 +320,37 @@ $("uploadBtn").onclick=async()=>{
  const title=$("posttitle").value.trim();
  const type=$("posttype").value;
  const file=$("mediafile").files[0];
+
  const {data:{user}}=await db.auth.getUser();
 
- if(!user||user.id!==ADMIN_UID){message("Please login as admin.");return;}
- if(!title||!file){message("Enter a title and select a file.");return;}
- if(type==="videos"&&!file.type.startsWith("video/")){message("Please select a video file.");return;}
- if(type==="photos"&&!file.type.startsWith("image/")){message("Please select an image file.");return;}
+ if(!user||user.id!==ADMIN_UID){
+  message("Please login as admin.");
+  return;
+ }
+
+ if(!title||!file){
+  message("Enter a title and select a file.");
+  return;
+ }
+
+ if(type==="videos"&&!file.type.startsWith("video/")){
+  message("Please select a video file.");
+  return;
+ }
+
+ if(type==="photos"&&!file.type.startsWith("image/")){
+  message("Please select an image file.");
+  return;
+ }
 
  $("uploadBtn").disabled=true;
  message("Uploading file... Please wait.");
 
  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
  const path=user.id+"/"+Date.now()+"-"+safeName;
- const {data:uploaded,error:uploadError}=await db.storage.from("nox-media").upload(path,file,{upsert:false});
+
+ const {data:uploaded,error:uploadError}=
+ await db.storage.from("nox-media").upload(path,file,{upsert:false});
 
  if(uploadError){
   message("Upload failed: "+uploadError.message);
@@ -269,7 +358,9 @@ $("uploadBtn").onclick=async()=>{
   return;
  }
 
- const {data:urlData}=db.storage.from("nox-media").getPublicUrl(uploaded.path);
+ const {data:urlData}=
+ db.storage.from("nox-media").getPublicUrl(uploaded.path);
+
  const {error:insertError}=await db.from("posts").insert({
   title:title,
   media_url:urlData.publicUrl,
@@ -286,12 +377,43 @@ $("uploadBtn").onclick=async()=>{
  $("mediafile").value="";
  message("Published successfully!");
  $("uploadBtn").disabled=false;
+
  await loadPosts();
 };
 
 db.auth.onAuthStateChange(()=>checkAdmin());
+
 checkAdmin();
 loadPosts();
+
+/* MONETAG IN-APP INTERSTITIAL */
+async function startMonetagAds(){
+ try{
+  if(typeof window.show_12523313!=="function"){
+   console.log("Monetag SDK not ready.");
+   return;
+  }
+
+  await window.show_12523313({
+   type:"inApp",
+   inAppSettings:{
+    frequency:2,
+    capping:0.1,
+    interval:30,
+    timeout:5,
+    everyPage:false
+   }
+  });
+
+  console.log("Monetag In-App ads configured.");
+
+ }catch(error){
+  console.log("Monetag error:",error);
+ }
+}
+
+startMonetagAds();
+
 </script>
 </body>
 </html>
