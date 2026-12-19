@@ -161,11 +161,25 @@ function render(){
 
   const actions=document.createElement("div");
   actions.className="actions";
+
   const like=document.createElement("button");
   like.textContent=liked.includes(String(p.id))?"♥ Liked":"♡ Like";
   like.onclick=()=>likePost(p.id);
-  actions.append(like);
 
+  const share=document.createElement("button");
+  share.textContent="↗ Share";
+  share.onclick=()=>{
+   const shareUrl="https://t.me/share/url?url="+
+   encodeURIComponent(p.media_url)+
+   "&text="+encodeURIComponent("🔥 "+(p.title||"NOX VIRAL"));
+   if(tg && tg.openTelegramLink){
+    tg.openTelegramLink(shareUrl);
+   }else{
+    window.open(shareUrl,"_blank");
+   }
+  };
+
+  actions.append(like,share);
   body.append(title,desc,actions);
   card.append(media,body);
   feed.append(card);
