@@ -38,8 +38,9 @@ button:disabled{opacity:.6;cursor:wait}
 .cardbody{padding:14px}
 .card h3{margin:0 0 8px;font-size:18px;overflow-wrap:anywhere}
 .card p{color:var(--muted);margin:0 0 12px}
-.actions{display:flex;gap:10px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
 .actions button{flex:1;padding:10px;border:1px solid #28685c;background:#103a33;color:white;border-radius:12px;font-weight:700}
+.actions .delete-btn{border-color:#e05252;color:#ff8585;background:#3b171b}
 #admin{display:none}
 .small{font-size:12px;color:var(--muted);text-align:center;margin-top:20px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#171627ee;border:1px solid #51465d;border-radius:28px 28px 0 0;display:flex;justify-content:space-around;padding:13px 8px calc(13px + env(safe-area-inset-bottom))}
@@ -130,6 +131,8 @@ if(tg){
 let posts=[];
 let liked=JSON.parse(localStorage.getItem("nox_liked")||"[]");
 let tab="all",page="home";
+let isAdmin=false;
+let deletingPosts=new Set();
 
 const videoUnlocks=new Set();
 const videoAdBusy=new Set();
@@ -140,13 +143,11 @@ function message(t){
  $("message").textContent=t;
 }
 
-/* Detect video types even if capitalization or singular/plural differs */
 function isVideoPost(p){
  const type=String(p.media_type||"").trim().toLowerCase();
  return ["video","videos","mp4","mov","webm","m4v"].includes(type);
 }
 
-/* Wait for Monetag SDK to become available */
 async function waitForMonetag(){
  for(let i=0;i<30;i++){
   if(typeof window.show_12523313==="function")return true;
@@ -155,7 +156,7 @@ async function waitForMonetag(){
  return typeof window.show_12523313==="function";
 }
 
-/* Require THREE confirmed rewarded ads */
+/* THREE CONFIRMED REWARDED ADS */
 async function unlockVideo(postId,video,gateButton){
  const id=String(postId);
 
@@ -176,7 +177,6 @@ async function unlockVideo(postId,video,gateButton){
   let successfulAds=0;
 
   for(let i=1;i<=3;i++){
-
    gateButton.innerHTML="Loading Ad "+i+" of 3...<small>Complete the ad to continue</small>";
 
    const ymid="nox-"+Date.now()+"-"+i+"-"+Math.random().toString(36).slice(2,10);
@@ -206,8 +206,7 @@ async function unlockVideo(postId,video,gateButton){
   videoUnlocks.add(id);
   video.controls=true;
 
-  const wrap=video.parentElement;
-  const gate=wrap.querySelector(".video-gate");
+  const gate=video.parentElement.querySelector(".video-gate");
   if(gate)gate.remove();
 
   message("All 3 ads confirmed. Video unlocked!");
@@ -233,6 +232,82 @@ async function loadPosts(){
 
  posts=data||[];
  render();
+}
+
+/* ADMIN DELETE: DATABASE POST + STORAGE FILE */
+async function deletePost(id){
+ if(!isAdmin){
+  message("Only admin can delete posts.");
+  return;
+ }
+
+ const post=posts.find(p=>String(p.id)===String(id));
+ if(!post)return;
+
+ if(deletingPosts.has(String(id)))return;
+
+ const confirmed=confirm(
+  "Permanently delete this video/photo?\n\n"+(post.title||"Untitled")
+ );
+
+ if(!confirmed)return;
+
+ deletingPosts.add(String(id));
+ message("Deleting post...");
+
+ try{
+  // Delete database record first
+  const {error:dbError}=await db
+   .from("posts")
+   .delete()
+   .eq("id",id);
+
+  if(dbError){
+   throw new Error("Post delete failed: "+dbError.message);
+  }
+
+  // Remove associated file from public Supabase Storage
+  const marker="/storage/v1/object/public/nox-media/";
+  let storagePath="";
+
+  try{
+   const mediaUrl=new URL(post.media_url);
+   const position=mediaUrl.pathname.indexOf(marker);
+
+   if(position!==-1){
+    storagePath=decodeURIComponent(
+     mediaUrl.pathname.substring(position+marker.length)
+    );
+   }
+  }catch(e){
+   storagePath="";
+  }
+
+  if(storagePath){
+   const {error:storageError}=await db.storage
+    .from("nox-media")
+    .remove([storagePath]);
+
+   if(storageError){
+    message("Post deleted, but storage cleanup failed: "+storageError.message);
+   }else{
+    message("Video/photo deleted successfully!");
+   }
+  }else{
+   message("Post deleted. Storage file path could not be identified.");
+  }
+
+  liked=liked.filter(x=>x!==String(id));
+  localStorage.setItem("nox_liked",JSON.stringify(liked));
+
+  videoUnlocks.delete(String(id));
+  await loadPosts();
+
+ }catch(error){
+  message(error?.message||"Delete failed.");
+ }finally{
+  deletingPosts.delete(String(id));
+ }
 }
 
 function render(){
@@ -273,7 +348,6 @@ function render(){
    media.controls=videoUnlocks.has(String(p.id));
    media.autoplay=false;
 
-   /* Block playback until all three ads are confirmed */
    media.addEventListener("play",()=>{
     if(!videoUnlocks.has(String(p.id))){
      media.pause();
@@ -338,6 +412,16 @@ function render(){
   };
 
   actions.append(like,share);
+
+  // Delete button is visible only to the logged-in admin
+  if(isAdmin){
+   const del=document.createElement("button");
+   del.className="delete-btn";
+   del.textContent="🗑 Delete";
+   del.onclick=()=>deletePost(p.id);
+   actions.append(del);
+  }
+
   body.append(title,desc,actions);
   card.append(body);
   feed.append(card);
@@ -394,7 +478,8 @@ $("search").oninput=render;
 async function checkAdmin(){
  const {data:{session}}=await db.auth.getSession();
  const user=session?.user;
- const isAdmin=user&&user.id===ADMIN_UID;
+
+ isAdmin=!!(user&&user.id===ADMIN_UID);
 
  $("loginBox").style.display=isAdmin?"none":"block";
  $("uploadBox").style.display=isAdmin?"block":"none";
@@ -403,6 +488,8 @@ async function checkAdmin(){
   await db.auth.signOut();
   message("This account is not authorised as admin.");
  }
+
+ render();
 }
 
 $("loginBtn").onclick=async()=>{
@@ -504,7 +591,9 @@ $("uploadBtn").onclick=async()=>{
  await loadPosts();
 };
 
-db.auth.onAuthStateChange(()=>checkAdmin());
+db.auth.onAuthStateChange(()=>{
+ checkAdmin();
+});
 
 checkAdmin();
 loadPosts();
