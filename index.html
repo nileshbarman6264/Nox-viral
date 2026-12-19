@@ -6,9 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NOX VIRAL</title>
 
-<!-- Monetag Rewarded Interstitial SDK -->
 <script src="https://libtl.com/sdk.js" data-zone="12523313" data-sdk="show_12523313"></script>
-
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -34,7 +32,7 @@ button:disabled{opacity:.6;cursor:wait}
 .card{background:#0a2925;border:1px solid #1b5b50;border-radius:20px;overflow:hidden}
 .media{width:100%;max-height:360px;object-fit:contain;background:#061e1a;display:block}
 .video-wrap{position:relative;background:#061e1a}
-.video-gate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#001c18b8;text-align:center}
+.video-gate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#001c18b8;text-align:center;z-index:2}
 .video-gate button{border:1px solid #20d6ad;border-radius:16px;background:#0b302b;color:white;padding:16px 20px;font-size:16px;font-weight:800;max-width:280px;width:100%}
 .video-gate small{display:block;color:#bce8dd;font-weight:400;margin-top:8px}
 .cardbody{padding:14px}
@@ -117,12 +115,12 @@ nav b{display:block;font-size:22px;margin-bottom:3px}
 </nav>
 
 <script>
-const SUPABASE_URL = "https://fbmgoijprbzqlzxtsqlt.supabase.co";
-const SUPABASE_KEY = "sb_publishable_v0GVpfU-8aMKRMHJWtbNJg_yoCCJPTp";
-const ADMIN_UID = "f6996cb7-4356-41b1-adab-d175fc7e2f15";
+const SUPABASE_URL="https://fbmgoijprbzqlzxtsqlt.supabase.co";
+const SUPABASE_KEY="sb_publishable_v0GVpfU-8aMKRMHJWtbNJg_yoCCJPTp";
+const ADMIN_UID="f6996cb7-4356-41b1-adab-d175fc7e2f15";
 
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const tg = window.Telegram?.WebApp;
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const tg=window.Telegram?.WebApp;
 
 if(tg){
  tg.ready();
@@ -133,7 +131,6 @@ let posts=[];
 let liked=JSON.parse(localStorage.getItem("nox_liked")||"[]");
 let tab="all",page="home";
 
-// Unlocks remain for the current app session.
 const videoUnlocks=new Set();
 const videoAdBusy=new Set();
 
@@ -141,6 +138,89 @@ const $=id=>document.getElementById(id);
 
 function message(t){
  $("message").textContent=t;
+}
+
+/* Detect video types even if capitalization or singular/plural differs */
+function isVideoPost(p){
+ const type=String(p.media_type||"").trim().toLowerCase();
+ return ["video","videos","mp4","mov","webm","m4v"].includes(type);
+}
+
+/* Wait for Monetag SDK to become available */
+async function waitForMonetag(){
+ for(let i=0;i<30;i++){
+  if(typeof window.show_12523313==="function")return true;
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+ return typeof window.show_12523313==="function";
+}
+
+/* Require THREE confirmed rewarded ads */
+async function unlockVideo(postId,video,gateButton){
+ const id=String(postId);
+
+ if(videoUnlocks.has(id)||videoAdBusy.has(id))return;
+
+ videoAdBusy.add(id);
+ gateButton.disabled=true;
+
+ try{
+  gateButton.innerHTML="Connecting to ad system...<small>Please wait</small>";
+
+  const sdkReady=await waitForMonetag();
+
+  if(!sdkReady){
+   throw new Error("Monetag SDK did not load. Please try again.");
+  }
+
+  let successfulAds=0;
+
+  for(let i=1;i<=3;i++){
+
+   gateButton.innerHTML="Loading Ad "+i+" of 3...<small>Complete the ad to continue</small>";
+
+   const ymid="nox-"+Date.now()+"-"+i+"-"+Math.random().toString(36).slice(2,10);
+
+   const result=await window.show_12523313({
+    type:"end",
+    ymid:ymid,
+    requestVar:"video_unlock"
+   });
+
+   if(result?.reward_event_type!=="valued"){
+    throw new Error("Ad "+i+" was not confirmed. Video remains locked.");
+   }
+
+   successfulAds=i;
+
+   if(i<3){
+    gateButton.innerHTML="Ad "+i+" completed ✓<small>Preparing next ad...</small>";
+    await new Promise(resolve=>setTimeout(resolve,800));
+   }
+  }
+
+  if(successfulAds!==3){
+   throw new Error("All 3 ads were not confirmed.");
+  }
+
+  videoUnlocks.add(id);
+  video.controls=true;
+
+  const wrap=video.parentElement;
+  const gate=wrap.querySelector(".video-gate");
+  if(gate)gate.remove();
+
+  message("All 3 ads confirmed. Video unlocked!");
+
+ }catch(error){
+  gateButton.innerHTML="🔒 Watch 3 Ads to Unlock<small>"+(error?.message||"Ad unavailable. Try again.")+"</small>";
+  message("Video locked: "+(error?.message||"Ad unavailable."));
+ }finally{
+  videoAdBusy.delete(id);
+  if(!videoUnlocks.has(id)){
+   gateButton.disabled=false;
+  }
+ }
 }
 
 async function loadPosts(){
@@ -155,73 +235,11 @@ async function loadPosts(){
  render();
 }
 
-/* THREE VALUED REWARDED ADS */
-async function unlockVideo(postId,video,gateButton){
- const id=String(postId);
-
- if(videoUnlocks.has(id)||videoAdBusy.has(id))return;
-
- if(typeof window.show_12523313!=="function"){
-  gateButton.textContent="Ad system loading. Try again.";
-  return;
- }
-
- videoAdBusy.add(id);
- gateButton.disabled=true;
-
- let successfulAds=0;
-
- try{
-  for(let i=1;i<=3;i++){
-   gateButton.innerHTML="Loading Ad "+i+" of 3...<small>Please wait</small>";
-
-   const ymid="nox-"+Date.now()+"-"+i+"-"+Math.random().toString(36).slice(2,8);
-
-   const result=await window.show_12523313({
-    type:"end",
-    ymid:ymid,
-    requestVar:"video_unlock"
-   });
-
-   if(result?.reward_event_type!=="valued"){
-    gateButton.disabled=false;
-    gateButton.innerHTML="Ad "+i+" not verified. Try again.<small>Video is still locked.</small>";
-    message("Ad "+i+" was not confirmed as valued. Video remains locked.");
-    return;
-   }
-
-   successfulAds=i;
-
-   if(i<3){
-    gateButton.innerHTML="Ad "+i+" successful ✓<small>Preparing Ad "+(i+1)+" of 3...</small>";
-   }
-  }
-
-  if(successfulAds===3){
-   videoUnlocks.add(id);
-   video.controls=true;
-
-   const wrap=video.parentElement;
-   const gate=wrap.querySelector(".video-gate");
-   if(gate)gate.remove();
-
-   message("3 rewarded ads confirmed. Video unlocked!");
-  }
-
- }catch(error){
-  gateButton.disabled=false;
-  gateButton.innerHTML="Ad unavailable. Try again.<small>Video remains locked.</small>";
-  message("Monetag error: "+(error?.message||"Ad could not be verified."));
- }finally{
-  videoAdBusy.delete(id);
- }
-}
-
 function render(){
  const q=$("search").value.toLowerCase();
 
  const list=posts.filter(p=>
-  (tab==="all"||p.media_type===tab)&&
+  (tab==="all"||(tab==="videos"?isVideoPost(p):!isVideoPost(p)))&&
   (page!=="liked"||liked.includes(String(p.id)))&&
   (p.title||"").toLowerCase().includes(q)
  );
@@ -243,7 +261,7 @@ function render(){
 
   let media;
 
-  if(p.media_type==="videos"){
+  if(isVideoPost(p)){
    const wrap=document.createElement("div");
    wrap.className="video-wrap";
 
@@ -253,6 +271,15 @@ function render(){
    media.playsInline=true;
    media.preload="metadata";
    media.controls=videoUnlocks.has(String(p.id));
+   media.autoplay=false;
+
+   /* Block playback until all three ads are confirmed */
+   media.addEventListener("play",()=>{
+    if(!videoUnlocks.has(String(p.id))){
+     media.pause();
+     message("Please complete all 3 ads to play this video.");
+    }
+   });
 
    wrap.append(media);
 
@@ -286,7 +313,7 @@ function render(){
   title.textContent=p.title||"Untitled";
 
   const desc=document.createElement("p");
-  desc.textContent=p.media_type==="videos"?"Video":"Photo";
+  desc.textContent=isVideoPost(p)?"Video":"Photo";
 
   const actions=document.createElement("div");
   actions.className="actions";
@@ -481,7 +508,6 @@ db.auth.onAuthStateChange(()=>checkAdmin());
 
 checkAdmin();
 loadPosts();
-
 </script>
 </body>
 </html>
