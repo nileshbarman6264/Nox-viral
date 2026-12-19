@@ -256,7 +256,6 @@ async function deletePost(id){
  message("Deleting post...");
 
  try{
-  // Delete database record first
   const {error:dbError}=await db
    .from("posts")
    .delete()
@@ -266,7 +265,6 @@ async function deletePost(id){
    throw new Error("Post delete failed: "+dbError.message);
   }
 
-  // Remove associated file from public Supabase Storage
   const marker="/storage/v1/object/public/nox-media/";
   let storagePath="";
 
@@ -399,9 +397,12 @@ function render(){
   const share=document.createElement("button");
   share.textContent="↗ Share";
 
+  /* SHARE ONLY WEBSITE LINK - NO DIRECT VIDEO URL */
   share.onclick=()=>{
+   const siteUrl="https://nileshbarman6264.github.io/Nox-viral/";
+
    const shareUrl="https://t.me/share/url?url="+
-   encodeURIComponent(p.media_url)+
+   encodeURIComponent(siteUrl)+
    "&text="+encodeURIComponent("🔥 "+(p.title||"NOX VIRAL"));
 
    if(tg&&tg.openTelegramLink){
@@ -413,7 +414,6 @@ function render(){
 
   actions.append(like,share);
 
-  // Delete button is visible only to the logged-in admin
   if(isAdmin){
    const del=document.createElement("button");
    del.className="delete-btn";
